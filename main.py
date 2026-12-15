@@ -1,43 +1,43 @@
 import asyncio
-import os
+import logging
+
 from aiogram import Bot, Dispatcher
-from dotenv import load_dotenv
 
-from app.handlers import commands, media, callback
-from app.database.db_manager import init_db
+from app.config import DOWNLOADS_DIR, LOG_LEVEL, get_token
+from app.database.db_manager import close_db, init_db
+from app.handlers import callback, commands, media
 
-async def main():
-    load_dotenv()
-    
-    token = os.getenv("TOKEN")
-    if not token:
-        print("[Error] TOKEN variable is missing inside .env file!")
-        return
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+)
+logger = logging.getLogger(__name__)
 
+
+async def main() -> None:
+    """Initialize configuration, database, routers, and start Telegram polling."""
+    token = get_token()
     bot = Bot(token=token)
     dp = Dispatcher()
-    
+
     try:
         await init_db()
-        
-        if not os.path.exists("downloads"):
-            os.makedirs("downloads")
-            
+        DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)
+
         dp.include_router(commands.router)
         dp.include_router(media.router)
         dp.include_router(callback.router)
-        
-        print("Bot Start")
+
+        logger.info("Bot started.")
         await dp.start_polling(bot)
-        
-    except Exception as ex:
-        print(f"There is an Exception: {ex}")
     finally:
         await bot.session.close()
-        print("Bot Off!")
+        await close_db()
+        logger.info("Bot stopped.")
+
 
 if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("\nBot Off manually.")
+        logger.info("Bot stopped manually.")

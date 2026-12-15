@@ -1,20 +1,27 @@
-from aiogram import Bot, Router
+from aiogram import Bot, F, Router
 from aiogram.types import CallbackQuery
+
+from app import ui_text
 from app.services.downloader import download_and_send_media
 
 router = Router()
 
-@router.callback_query(lambda callback: any(action in callback.data for action in ["video|", "audio|", "photo|"]))
-async def format_selection(callback: CallbackQuery, bot: Bot):
-    action, url_id = callback.data.split("|")
+SUPPORTED_ACTIONS = ("video|", "audio|", "photo|")
+
+
+@router.callback_query(F.data.startswith(SUPPORTED_ACTIONS))
+async def format_selection(callback: CallbackQuery, bot: Bot) -> None:
+    """Handle format selection callbacks and trigger media delivery."""
+    if not callback.data or not callback.message:
+        await callback.answer("Invalid request.", show_alert=True)
+        return
+
+    action, url_id = callback.data.split("|", 1)
+    status_text = ui_text.PROCESSING_TEXT.get(action)
+    if not status_text:
+        await callback.answer("Unsupported format.", show_alert=True)
+        return
+
     await callback.answer("Confirmed!")
-    
-    if action == "video":
-        await callback.message.answer("📥 Processing video stream... Please wait.")
-        await download_and_send_media(bot, callback.message.chat.id, url_id, media_type="video")
-    elif action == "audio":
-        await callback.message.answer("📥 Processing audio stream... Please wait.")
-        await download_and_send_media(bot, callback.message.chat.id, url_id, media_type="audio")
-    elif action == "photo":
-        await callback.message.answer("📥 Extracting image/photo... Please wait.")
-        await download_and_send_media(bot, callback.message.chat.id, url_id, media_type="photo")
+    await callback.message.answer(status_text)
+    await download_and_send_media(bot, callback.message.chat.id, url_id, media_type=action)
