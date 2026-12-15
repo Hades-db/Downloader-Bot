@@ -17,7 +17,7 @@ A high-performance, asynchronous Telegram bot designed to parse, extract, and st
 </div>
 
 * **The Problem:** Content creators, SMM managers, and digital designers constantly need high-quality source files (videos, tracks, or high-res images/thumbnails) from various web platforms for research, repurposing, or editing. Relying on sketchy, ad-heavy web downloaders slows down production workflows and creates security vulnerabilities.
-* **The Solution:** A unified, ad-free tool right inside Telegram. By dropping any valid URL, the user gets direct access to high-quality MP4/M4A streams or full-resolution photos. The bot automatically manages disk spaces and cloud storage via database optimizations.
+* **The Solution:** A unified, ad-free tool right inside Telegram. By dropping any valid URL, the user gets direct access to high-quality MP4/M4A streams or full-resolution photos. The bot automatically manages disk space and caches Telegram `file_id`s in SQLite.
 
 <div align="center">
 
@@ -25,10 +25,10 @@ A high-performance, asynchronous Telegram bot designed to parse, extract, and st
 
 </div>
 
-* **Universal Platform Architecture:** Driven by the raw power of `yt-dlp`, the bot supports thousands of global streaming and social platforms out-of-the-box. It automatically evaluates link protocols dynamically.
-* **Smart Telegram File ID Caching:** Before downloading heavy media to the host server, the system queries the SQLite database. If a file has been downloaded before, it is delivered **instantly** via Telegram's internal `tg_file_id` (works for videos, audio, and photos), saving bandwidth, disk usage, and CPU cycles.
-* **Asynchronous Execution Loop:** Built on top of `Aiogram 3.x` and `SQLAlchemy`, processing high-volume traffic happens concurrently without blocking user interaction thresholds.
-* **Zero Server Noise:** Production-optimized code with removed verbose server logging routines for lightning-fast execution and maximum privacy.
+* **Universal Platform Architecture:** Driven by `yt-dlp` (with a direct HTTP / OpenGraph image fallback for photos), the bot supports thousands of streaming and social platforms out-of-the-box.
+* **Smart Telegram File ID Caching:** Before downloading heavy media to the host server, the system queries `downloader.db` by `(url_id, media_type)`. If a file has been downloaded before, it is delivered **instantly** via Telegram's internal `tg_file_id` (supporting video, document fallback, audio, and photos), saving bandwidth, disk usage, and CPU cycles.
+* **Non-Blocking Asynchronous Execution:** Built on `Aiogram 3.x` and async `SQLAlchemy`, while blocking `yt-dlp` extraction runs inside `asyncio.to_thread` so concurrent users do not block the event loop.
+* **Safe Temp File Lifecycle & Size Checks:** Downloads use isolated per-job filenames, enforce Telegram's 50 MB Bot API upload limit before sending, and always clean up temporary files in `finally`.
 
 <div align="center">
 
@@ -36,51 +36,54 @@ A high-performance, asynchronous Telegram bot designed to parse, extract, and st
 
 </div>
 
-The codebase strictly follows professional asynchronous patterns, isolating data mutations, route orchestration, and the extraction engine into decoupled modules:
-
 ```text
 Downloader-Bot/
+├── .env.example
 ├── .gitignore
+├── Dockerfile
 ├── LICENSE
 ├── README.md
 ├── banner.png
 ├── main.py
 ├── requirements.txt
 │
-└── app/
-    ├── __init__.py
-    ├── config.py
-    ├── ui_text.py
-    │
-    ├── database/
-    │   ├── __init__.py
-    │   ├── db_manager.py
-    │   └── models.py
-    │
-    ├── handlers/
-    │   ├── __init__.py
-    │   ├── callback.py
-    │   ├── commands.py
-    │   └── media.py
-    │
-    ├── keyboards/
-    │   ├── __init__.py
-    │   └── inline.py
-    │
-    └── services/
-        ├── __init__.py
-        └── downloader.py
+├── app/
+│   ├── __init__.py
+│   ├── config.py
+│   ├── ui_text.py
+│   │
+│   ├── database/
+│   │   ├── __init__.py
+│   │   ├── db_manager.py
+│   │   └── models.py
+│   │
+│   ├── handlers/
+│   │   ├── __init__.py
+│   │   ├── callback.py
+│   │   ├── commands.py
+│   │   └── media.py
+│   │
+│   ├── keyboards/
+│   │   ├── __init__.py
+│   │   └── inline.py
+│   │
+│   └── services/
+│       ├── __init__.py
+│       └── downloader.py
+│
+└── tests/
+    └── test_bot.py
 ```
 
 <div align="center">
 
-## 🔌 No-Code & Entrepreneurial Scaling (n8n Integration)
+## 🔌 Scaling & Automation Ideas (Roadmap)
 
 </div>
 
-This bot serves as a perfect foundational micro-SaaS framework. It can be easily integrated into **n8n automation workflows**:
-1. **Subscription & Paywall Hub:** Connect n8n webhooks to Stripe, PayPal, or crypto gateways. Once a payment is confirmed, n8n alters the user's tier inside `downloader.db`, unlocking premium speeds or expanding daily conversion tokens.
-2. **Automated Backup & Archive Grid:** Use n8n to monitor download logs. When trending media files are generated, n8n can automatically fetch the file, apply custom watermarks via FFmpeg, and upload copies directly to private storage vaults (AWS S3 or Google Drive).
+This codebase can serve as a foundation for **n8n automation workflows** (note: subscription/tier tables are not yet included in `models.py` and are planned as an extension):
+1. **Subscription & Paywall Hub:** Connect n8n webhooks to Stripe, PayPal, or crypto gateways to manage user tiers and daily limits.
+2. **Automated Backup & Archive Grid:** Monitor download logs and archive popular media to AWS S3 or Google Drive.
 
 <div align="center">
 
@@ -91,16 +94,14 @@ This bot serves as a perfect foundational micro-SaaS framework. It can be easily
 1. Clone the repository:
    ```bash
    git clone https://github.com/Hades-db/Downloader-Bot
-   ```
-2. Navigate to the project directory:
-   ```bash
    cd Downloader-Bot
    ```
-3. Install dependencies:
+2. Install system dependency `ffmpeg` (recommended for merging HD video + audio streams with `yt-dlp`).
+3. Install Python dependencies:
    ```bash
    pip install -r requirements.txt
    ```
-4. Create a `.env` file in the root folder and add your bot credentials:
+4. Create a `.env` file from `.env.example` and add your bot token:
    ```env
    TOKEN=YOUR_TELEGRAM_BOT_TOKEN
    ```
@@ -108,3 +109,9 @@ This bot serves as a perfect foundational micro-SaaS framework. It can be easily
    ```bash
    python main.py
    ```
+
+Or run with Docker (includes `ffmpeg` out of the box):
+```bash
+docker build -t downloader-bot .
+docker run --env-file .env downloader-bot
+```
