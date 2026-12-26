@@ -1,117 +1,69 @@
-<p align="center">
-  <img src="banner.png" alt="Universal Downloader Bot Banner" width="100%">
-</p>
+<p align="center"><img src="banner.svg" alt="Downloader-Bot: send a link, get a video, audio or photo in Telegram. A cat peeks out of a box." width="100%"></p>
 
-<div align="center">
+# Downloader-Bot
 
-# 📥 Universal Asynchronous Media Downloader Telegram Bot
+A Telegram bot that turns a link into a file. Send it a link from YouTube, TikTok, VK, Pinterest, Reddit or another site, choose video, audio or photo, and the file arrives right in the chat.
 
-</div>
+## ✨ What it does
 
-A high-performance, asynchronous Telegram bot designed to parse, extract, and stream media content (**Videos, Audio, and Photos**) from **any internet source** (YouTube, TikTok, VK, Pinterest, Reddit, etc.) directly into Telegram chats, backed by an ultra-fast SQLite caching layer.
+* **Works with many sites.** Downloads go through [yt-dlp](https://github.com/yt-dlp/yt-dlp). For photos there is a fallback: a direct image link or the page's preview picture.
+* **Remembers files.** If someone has already asked for the same link, the bot sends the saved Telegram file at once, without a new download.
+* **Serves several people at a time.** A long download does not block the others.
+* **Cleans up.** Temporary files are deleted after sending, even if something went wrong.
 
-<div align="center">
+Telegram does not let bots send files over **50 MB**. If a video is larger, the bot suggests audio or a shorter clip.
 
-## 🎯 The Core Product Vision & Business Value
+## 🚀 How to run
 
-</div>
+You need a bot token from [@BotFather](https://t.me/BotFather).
 
-* **The Problem:** Content creators, SMM managers, and digital designers constantly need high-quality source files (videos, tracks, or high-res images/thumbnails) from various web platforms for research, repurposing, or editing. Relying on sketchy, ad-heavy web downloaders slows down production workflows and creates security vulnerabilities.
-* **The Solution:** A unified, ad-free tool right inside Telegram. By dropping any valid URL, the user gets direct access to high-quality MP4/M4A streams or full-resolution photos. The bot automatically manages disk space and caches Telegram `file_id`s in SQLite.
-
-<div align="center">
-
-## 🛠️ Key Features & Technical Highlights
-
-</div>
-
-* **Universal Platform Architecture:** Driven by `yt-dlp` (with a direct HTTP / OpenGraph image fallback for photos), the bot supports thousands of streaming and social platforms out-of-the-box.
-* **Smart Telegram File ID Caching:** Before downloading heavy media to the host server, the system queries `downloader.db` by `(url_id, media_type)`. If a file has been downloaded before, it is delivered **instantly** via Telegram's internal `tg_file_id` (supporting video, document fallback, audio, and photos), saving bandwidth, disk usage, and CPU cycles.
-* **Non-Blocking Asynchronous Execution:** Built on `Aiogram 3.x` and async `SQLAlchemy`, while blocking `yt-dlp` extraction runs inside `asyncio.to_thread` so concurrent users do not block the event loop.
-* **Safe Temp File Lifecycle & Size Checks:** Downloads use isolated per-job filenames, enforce Telegram's 50 MB Bot API upload limit before sending, and always clean up temporary files in `finally`.
-
-<div align="center">
-
-## 📂 Code Architecture
-
-</div>
-
-```text
-Downloader-Bot/
-├── .env.example
-├── .gitignore
-├── Dockerfile
-├── LICENSE
-├── README.md
-├── banner.png
-├── main.py
-├── requirements.txt
-│
-├── app/
-│   ├── __init__.py
-│   ├── config.py
-│   ├── ui_text.py
-│   │
-│   ├── database/
-│   │   ├── __init__.py
-│   │   ├── db_manager.py
-│   │   └── models.py
-│   │
-│   ├── handlers/
-│   │   ├── __init__.py
-│   │   ├── callback.py
-│   │   ├── commands.py
-│   │   └── media.py
-│   │
-│   ├── keyboards/
-│   │   ├── __init__.py
-│   │   └── inline.py
-│   │
-│   └── services/
-│       ├── __init__.py
-│       └── downloader.py
-│
-└── tests/
-    └── test_bot.py
-```
-
-<div align="center">
-
-## 🔌 Scaling & Automation Ideas (Roadmap)
-
-</div>
-
-This codebase can serve as a foundation for **n8n automation workflows** (note: subscription/tier tables are not yet included in `models.py` and are planned as an extension):
-1. **Subscription & Paywall Hub:** Connect n8n webhooks to Stripe, PayPal, or crypto gateways to manage user tiers and daily limits.
-2. **Automated Backup & Archive Grid:** Monitor download logs and archive popular media to AWS S3 or Google Drive.
-
-<div align="center">
-
-## 🚀 How to Run Locally
-
-</div>
-
-1. Clone the repository:
+1. Get the code:
    ```bash
    git clone https://github.com/Hades-db/Downloader-Bot
    cd Downloader-Bot
    ```
-2. Install system dependency `ffmpeg` (recommended for merging HD video + audio streams with `yt-dlp`).
-3. Install Python dependencies:
+2. Create the settings file and put your token into `TOKEN`:
    ```bash
-   pip install -r requirements.txt
+   cp .env.example .env
    ```
-4. Create a `.env` file from `.env.example` and add your bot token:
-   ```env
-   TOKEN=YOUR_TELEGRAM_BOT_TOKEN
-   ```
-5. Launch the bot:
+3. Start with Docker, `ffmpeg` is already inside:
    ```bash
-   python main.py
+   docker build -t downloader-bot .
+   docker run --env-file .env downloader-bot
    ```
 
-Or run with Docker (includes `ffmpeg` out of the box):
+Or without Docker. Install `ffmpeg` first, it joins video and sound:
+
 ```bash
-docker build -t downloader-bot .
-docker run --env-file .env downloader-bot
+pip install -r requirements.txt
+python main.py
 ```
+
+Tests:
+
+```bash
+python -m unittest discover -s tests
+```
+
+## 📂 Structure
+
+```text
+Downloader-Bot/
+├── main.py                 # start
+├── app/
+│   ├── config.py           # settings from .env
+│   ├── ui_text.py          # bot messages
+│   ├── database/           # users and saved files (SQLite)
+│   ├── handlers/           # links, buttons and commands
+│   ├── keyboards/          # format choice
+│   └── services/           # downloading and sending
+├── tests/
+└── Dockerfile
+```
+
+## 🗺️ Ideas
+
+* Subscriptions and daily limits, with payments connected through n8n.
+* An archive of popular files in S3 or Google Drive.
+
+**Built with** Python, aiogram 3, yt-dlp and SQLAlchemy. **License:** [MIT](LICENSE).
